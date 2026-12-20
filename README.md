@@ -20,6 +20,12 @@ Designed as a companion to **[WaniKani Dashboard Level Display](https://github.c
 
 ## Installation
 
+### From Greasy Fork (Recommended)
+
+Install directly from **[Greasy Fork](https://greasyfork.org/en/scripts/612010-wanikani-dashboard-level-progress-bar)** and reload [WaniKani](https://www.wanikani.com/dashboard).
+
+### Manual Installation
+
 1. Open Tampermonkey / Violentmonkey and create a new script.
 2. Copy the contents of `wanikani-level-progress.user.js` and paste them into the editor.
 3. Save the script and reload [WaniKani](https://www.wanikani.com/dashboard).
