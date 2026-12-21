@@ -1,6 +1,6 @@
 # WaniKani Dashboard Level Progress Bar
 
-A WaniKani userscript that displays a sleek level progress bar in the top-right header on the dashboard using **WaniKani Open Framework (WKOF)**.
+A WaniKani userscript that displays a sleek level progress bar in the top-right navigation bar across WaniKani using **WaniKani Open Framework (WKOF)**.
 
 Designed as a companion to **[WaniKani Dashboard Level Display](https://github.com/tobiasgbg/wanikani-level-display)** — it matches the same visual style and automatically positions itself directly to the left of the level badge (or directly to the left of your avatar if used standalone).
 
@@ -11,7 +11,7 @@ Designed as a companion to **[WaniKani Dashboard Level Display](https://github.c
 - **Detailed hover tooltip:** Hover to see exact counts of passed kanji, kanji needed, kanji in Apprentice, and passed radicals.
 - **Clickable:** Clicking the progress bar opens your current level page (`/level/<current-level>`).
 - **Theme-aware:** Uses WaniKani CSS custom properties so it blends with light and dark themes.
-- **Turbo-compatible:** Uses `wkof.on_pageload` (with `turbo:load` fallback) so progress refreshes cleanly when returning to the dashboard after reviews or lessons.
+- **Turbo-compatible:** Uses `wkof.on_pageload(/.*/, ...)` (with `turbo:load` fallback) so progress appears on all pages with the top navigation bar and refreshes cleanly after reviews or lessons.
 
 ## Prerequisites
 

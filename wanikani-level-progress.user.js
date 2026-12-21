@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         WaniKani Dashboard Level Progress Bar
 // @namespace    https://github.com/tobiasgbg/wanikani-level-progress
-// @version      1.0.0
-// @description  Displays a progress bar for your current WaniKani level in the top-right header (to the left of WaniKani Dashboard Level Display / your avatar) using WaniKani Open Framework (WKOF).
+// @version      1.1.0
+// @description  Displays a progress bar for your current WaniKani level in the top-right navigation bar across WaniKani using WaniKani Open Framework (WKOF).
 // @author       tobiasgbg
 // @license      MIT
 // @homepageURL  https://github.com/tobiasgbg/wanikani-level-progress
@@ -19,6 +19,7 @@
     const WIDGET_ID = 'wk-level-progress-widget';
     const STYLE_ID = 'wk-level-progress-style';
     const LEVEL_DISPLAY_ID = 'wk-level-display-badge';
+    const DARK_MODE_TOGGLE_ID = 'wk-dark-mode-toggle';
     const PASS_RATIO = 0.9;
 
     // Ensure WaniKani Open Framework (WKOF) is installed
@@ -33,11 +34,6 @@
                 'https://community.wanikani.com/t/installing-wanikani-open-framework/28549';
         }
         return;
-    }
-
-    function isDashboardPath() {
-        const path = window.location.pathname;
-        return path === '/' || path === '/dashboard' || path === '/dashboard/';
     }
 
     function injectStyles() {
@@ -91,6 +87,12 @@
                 background: rgba(0, 0, 0, 0.18);
                 border: 1px solid var(--color-wk-panel-border, rgba(0, 0, 0, 0.16));
                 box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+            }
+
+            @media (max-width: 1320px) {
+                #${WIDGET_ID} .wk-level-progress__track {
+                    width: 80px;
+                }
             }
 
             #${WIDGET_ID} .wk-level-progress__apprentice {
@@ -225,39 +227,60 @@
         };
     }
 
+    function isVisible(el) {
+        return Boolean(el && el.isConnected && el.getClientRects().length > 0);
+    }
+
+    function findFirstVisible(selector, transform) {
+        const nodes = document.querySelectorAll(selector);
+        for (const node of nodes) {
+            const target = transform ? transform(node) : node;
+            if (isVisible(target)) return target;
+        }
+        return null;
+    }
+
     function findInsertAnchor() {
         // Prefer inserting directly to the left of WaniKani Dashboard Level Display
         const levelBadge = document.getElementById(LEVEL_DISPLAY_ID);
-        if (levelBadge) {
+        if (isVisible(levelBadge)) {
             return levelBadge;
         }
 
-        // Otherwise insert directly to the left of the avatar section
-        // (if WaniKani Dashboard Level Display mounts afterward, it inserts before
-        // the avatar and will naturally end up to the right of this progress bar)
-        const accountBtn = document.querySelector('.sitemap__section-header--account');
-        if (accountBtn) {
-            return accountBtn.closest('.sitemap__section, li') || accountBtn;
+        // Next prefer to the left of WaniKani Dark Mode toggle
+        const darkModeToggle = document.getElementById(DARK_MODE_TOGGLE_ID);
+        if (isVisible(darkModeToggle) && darkModeToggle.closest('header, .global-header')) {
+            return darkModeToggle;
         }
 
-        const accountSection = document.querySelector('.sitemap__section--account');
-        if (accountSection) {
-            return accountSection;
-        }
-
-        const avatarEl = document.querySelector(
-            'header .sitemap__avatar, header .user-avatar, .global-header .sitemap__avatar'
+        // Otherwise insert directly to the left of the visible avatar section
+        const accountFromBtn = findFirstVisible(
+            '.sitemap__section-header--account',
+            (el) => el.closest('.sitemap__section, li') || el
         );
-        if (avatarEl) {
-            return avatarEl.closest('.sitemap__section, li, button, a') || avatarEl;
-        }
+        if (accountFromBtn) return accountFromBtn;
+
+        const accountSection = findFirstVisible('.sitemap__section--account');
+        if (accountSection) return accountSection;
+
+        const avatarEl = findFirstVisible(
+            'header .sitemap__avatar, header .user-avatar, .global-header .sitemap__avatar',
+            (el) => el.closest('.sitemap__section, li, button, a') || el
+        );
+        if (avatarEl) return avatarEl;
+
+        const lastSitemapItem = findFirstVisible(
+            '.global-header ul.sitemap > li:last-child, header ul.sitemap > li:last-child'
+        );
+        if (lastSitemapItem) return lastSitemapItem;
 
         return null;
     }
 
-    function waitForInsertAnchor(timeoutMs = 5000) {
+    function waitForInsertAnchor(timeoutMs = 2500) {
         const existing = findInsertAnchor();
         if (existing) return Promise.resolve(existing);
+        if (!document.body) return Promise.resolve(null);
 
         return new Promise((resolve) => {
             const observer = new MutationObserver(() => {
@@ -278,13 +301,13 @@
         });
     }
 
-    function removeWidget() {
-        const existing = document.getElementById(WIDGET_ID);
-        if (existing) existing.remove();
-    }
-
     function createOrUpdateWidget(anchor, progress) {
         let widget = document.getElementById(WIDGET_ID);
+
+        if (widget && !isVisible(widget)) {
+            widget.remove();
+            widget = null;
+        }
 
         if (!widget) {
             const parentTag = anchor.parentElement?.tagName;
@@ -363,11 +386,6 @@
     }
 
     async function renderProgress() {
-        if (!isDashboardPath()) {
-            removeWidget();
-            return;
-        }
-
         try {
             injectStyles();
             const [level, anchor] = await Promise.all([
@@ -375,11 +393,10 @@
                 waitForInsertAnchor(),
             ]);
 
-            if (!anchor || !isDashboardPath()) return;
+            if (!anchor) return;
             const progress = await getLevelProgress(level);
-            if (!isDashboardPath()) return;
 
-            // Re-check anchor in case WaniKani Dashboard Level Display mounted while fetching items
+            // Re-check anchor in case companion scripts mounted while fetching items
             const currentAnchor = findInsertAnchor() || anchor;
             createOrUpdateWidget(currentAnchor, progress);
         } catch (err) {
@@ -387,7 +404,7 @@
         }
     }
 
-    function initDashboard() {
+    function initPage() {
         window.wkof.include('Apiv2, ItemData');
         window.wkof.ready('Apiv2, ItemData').then(renderProgress);
     }
@@ -395,17 +412,9 @@
     // Use WKOF's built-in Turbo support (wkof.on_pageload) when available,
     // falling back to turbo:load for older versions of WKOF.
     if (typeof window.wkof.on_pageload === 'function') {
-        window.wkof.on_pageload(['/', '/dashboard'], initDashboard, removeWidget);
+        window.wkof.on_pageload(/.*/, initPage);
     } else {
-        document.addEventListener('turbo:load', () => {
-            if (isDashboardPath()) {
-                initDashboard();
-            } else {
-                removeWidget();
-            }
-        });
-        if (isDashboardPath()) {
-            initDashboard();
-        }
+        document.addEventListener('turbo:load', initPage);
+        initPage();
     }
 })();
