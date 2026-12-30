@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WaniKani Dashboard Level Progress Bar
 // @namespace    https://github.com/tobiasgbg/wanikani-level-progress
-// @version      1.1.0
+// @version      1.2.0
 // @description  Displays a progress bar for your current WaniKani level in the top-right navigation bar across WaniKani using WaniKani Open Framework (WKOF).
 // @author       tobiasgbg
 // @license      MIT
@@ -21,6 +21,7 @@
     const LEVEL_DISPLAY_ID = 'wk-level-display-badge';
     const DARK_MODE_TOGGLE_ID = 'wk-dark-mode-toggle';
     const PASS_RATIO = 0.9;
+    const GURU_STAGE = 5;
 
     // Ensure WaniKani Open Framework (WKOF) is installed
     if (!window.wkof) {
@@ -166,13 +167,23 @@
     function isPassed(item) {
         const assignment = item.assignments;
         if (!assignment) return false;
-        return Boolean(assignment.passed_at) || assignment.srs_stage >= 5;
+        return Boolean(assignment.passed_at) || assignment.srs_stage >= GURU_STAGE;
     }
 
     function isApprentice(item) {
         const assignment = item.assignments;
         if (!assignment || isPassed(item)) return false;
-        return assignment.srs_stage >= 1 && assignment.srs_stage <= 4;
+        return assignment.srs_stage >= 1 && assignment.srs_stage < GURU_STAGE;
+    }
+
+    function getSrsProgressSteps(item) {
+        const assignment = item.assignments;
+        if (!assignment) return 0;
+        if (isPassed(item)) return GURU_STAGE;
+        if (typeof assignment.srs_stage === 'number' && assignment.srs_stage > 0) {
+            return Math.min(GURU_STAGE - 1, assignment.srs_stage);
+        }
+        return 0;
     }
 
     async function getLevelProgress(level) {
@@ -194,23 +205,44 @@
 
         const radicalsTotal = radicals.length;
         const radicalsPassed = radicals.filter(isPassed).length;
+        const radicalsApprentice = radicals.filter(isApprentice).length;
 
         const kanjiTotal = kanji.length;
         const kanjiRequired = Math.ceil(kanjiTotal * PASS_RATIO);
         const kanjiPassed = kanji.filter(isPassed).length;
         const kanjiApprentice = kanji.filter(isApprentice).length;
 
-        const passedPercent =
-            kanjiRequired > 0
-                ? Math.min(100, Math.round((kanjiPassed / kanjiRequired) * 100))
-                : 100;
+        // SRS-weighted progress across all current-level radicals and the 90% kanji required to level up.
+        // Each item contributes 0..5 steps (Locked/Lesson = 0, Apprentice 1-4 = 1-4, Guru+ = 5).
+        const radicalSteps = radicals.reduce((sum, item) => sum + getSrsProgressSteps(item), 0);
+        const topKanjiSteps = kanji
+            .map(getSrsProgressSteps)
+            .sort((a, b) => b - a)
+            .slice(0, kanjiRequired)
+            .reduce((sum, steps) => sum + steps, 0);
 
-        // Soft underlay showing kanji already in Apprentice toward the level-up target
-        const apprenticePercent =
-            kanjiRequired > 0
+        const totalRequiredItems = radicalsTotal + kanjiRequired;
+        const totalMaxSteps = totalRequiredItems * GURU_STAGE;
+        const totalCurrentSteps = radicalSteps + topKanjiSteps;
+
+        let weightedPercent;
+        if (kanjiRequired === 0 || kanjiPassed >= kanjiRequired) {
+            weightedPercent = 100;
+        } else if (totalMaxSteps > 0) {
+            // Cap at 99% until enough kanji have actually reached Guru
+            weightedPercent = Math.min(99, Math.round((totalCurrentSteps / totalMaxSteps) * 100));
+        } else {
+            weightedPercent = 100;
+        }
+
+        // Soft underlay showing how many required items (radicals + kanji) have been started (Apprentice or Guru+)
+        const startedRadicals = radicalsPassed + radicalsApprentice;
+        const startedKanji = Math.min(kanjiRequired, kanjiPassed + kanjiApprentice);
+        const startedPercent =
+            totalRequiredItems > 0
                 ? Math.min(
                       100,
-                      Math.round(((kanjiPassed + kanjiApprentice) / kanjiRequired) * 100)
+                      Math.round(((startedRadicals + startedKanji) / totalRequiredItems) * 100)
                   )
                 : 100;
 
@@ -218,12 +250,13 @@
             level,
             radicalsTotal,
             radicalsPassed,
+            radicalsApprentice,
             kanjiTotal,
             kanjiRequired,
             kanjiPassed,
             kanjiApprentice,
-            passedPercent,
-            apprenticePercent,
+            weightedPercent,
+            startedPercent,
         };
     }
 
@@ -353,10 +386,10 @@
         const percentEl = widget.querySelector('.wk-level-progress__percent');
 
         const tooltipLines = [
-            `Level ${progress.level} Progress: ${progress.passedPercent}%`,
-            `Kanji passed: ${progress.kanjiPassed} / ${progress.kanjiRequired} needed (${progress.kanjiTotal} total)`,
+            `Level ${progress.level} Progress: ${progress.weightedPercent}% (SRS-weighted)`,
+            `Kanji passed (Guru+): ${progress.kanjiPassed} / ${progress.kanjiRequired} needed (${progress.kanjiTotal} total)`,
             `Kanji in Apprentice: ${progress.kanjiApprentice}`,
-            `Radicals passed: ${progress.radicalsPassed} / ${progress.radicalsTotal}`,
+            `Radicals passed (Guru+): ${progress.radicalsPassed} / ${progress.radicalsTotal} (${progress.radicalsApprentice} in Apprentice)`,
         ];
 
         if (pillEl) {
@@ -364,24 +397,24 @@
             pillEl.title = tooltipLines.join('\n');
             pillEl.setAttribute(
                 'aria-label',
-                `Level ${progress.level} progress: ${progress.passedPercent}% (${progress.kanjiPassed} of ${progress.kanjiRequired} required kanji passed)`
+                `Level ${progress.level} progress: ${progress.weightedPercent}% (${progress.kanjiPassed} of ${progress.kanjiRequired} required kanji passed)`
             );
         }
 
         if (trackEl) {
-            trackEl.setAttribute('aria-valuenow', String(progress.passedPercent));
+            trackEl.setAttribute('aria-valuenow', String(progress.weightedPercent));
         }
 
         if (apprenticeEl) {
-            apprenticeEl.style.width = `${progress.apprenticePercent}%`;
+            apprenticeEl.style.width = `${progress.startedPercent}%`;
         }
 
         if (fillEl) {
-            fillEl.style.width = `${progress.passedPercent}%`;
+            fillEl.style.width = `${progress.weightedPercent}%`;
         }
 
         if (percentEl) {
-            percentEl.textContent = `${progress.passedPercent}%`;
+            percentEl.textContent = `${progress.weightedPercent}%`;
         }
     }
 

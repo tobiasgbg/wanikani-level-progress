@@ -6,9 +6,9 @@ Designed as a companion to **[WaniKani Dashboard Level Display](https://github.c
 
 ## Features
 
-- **Level-up progress bar:** Tracks how many kanji on your current level have passed (Guru+ / `passed_at`), measured against the 90% kanji requirement needed to level up.
-- **Apprentice preview:** Shows a subtle secondary bar behind the main progress fill for current-level kanji already in Apprentice.
-- **Detailed hover tooltip:** Hover to see exact counts of passed kanji, kanji needed, kanji in Apprentice, and passed radicals.
+- **SRS-weighted level-up progress bar:** Tracks incremental SRS progress (`Apprentice 1–4` = 20–80%, `Guru+` = 100%) across all current-level radicals and the 90% kanji required to level up — so every review session visibly moves the bar forward (capped at 99% until the 90% kanji Guru requirement is met).
+- **Started items preview:** Shows a subtle secondary bar behind the main fill indicating how many of the required radicals and kanji have been started.
+- **Detailed hover tooltip:** Hover to see the SRS-weighted percentage alongside exact counts of Guru'd and Apprentice kanji and radicals.
 - **Clickable:** Clicking the progress bar opens your current level page (`/level/<current-level>`).
 - **Theme-aware:** Uses WaniKani CSS custom properties so it blends with light and dark themes.
 - **Turbo-compatible:** Uses `wkof.on_pageload(/.*/, ...)` (with `turbo:load` fallback) so progress appears on all pages with the top navigation bar and refreshes cleanly after reviews or lessons.
