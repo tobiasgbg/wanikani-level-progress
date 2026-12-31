@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         WaniKani Dashboard Level Progress Bar
 // @namespace    https://github.com/tobiasgbg/wanikani-level-progress
-// @version      1.2.0
+// @version      1.2.1
 // @description  Displays a progress bar for your current WaniKani level in the top-right navigation bar across WaniKani using WaniKani Open Framework (WKOF).
 // @author       tobiasgbg
 // @license      MIT
@@ -67,15 +67,15 @@
                 background: var(--color-wk-panel-background, rgba(0, 0, 0, 0.06));
                 color: var(--color-text, #333333);
                 border: 1px solid var(--color-wk-panel-border, rgba(0, 0, 0, 0.12));
-                transition: filter 0.15s ease, border-color 0.15s ease;
+                transition: filter 0.15s ease;
             }
 
             #${WIDGET_ID} .wk-level-progress__pill:hover,
             #${WIDGET_ID} .wk-level-progress__pill:focus-visible {
                 text-decoration: none;
                 color: var(--color-text, #333333);
-                border-color: var(--color-pink, #ff00aa);
-                filter: brightness(0.96);
+                border-color: var(--color-wk-panel-border, rgba(0, 0, 0, 0.12));
+                filter: brightness(1.08);
             }
 
             #${WIDGET_ID} .wk-level-progress__track {
@@ -87,7 +87,6 @@
                 overflow: hidden;
                 background: rgba(0, 0, 0, 0.18);
                 border: 1px solid var(--color-wk-panel-border, rgba(0, 0, 0, 0.16));
-                box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
             }
 
             @media (max-width: 1320px) {
@@ -103,7 +102,7 @@
                 width: 0%;
                 border-radius: 999px;
                 background: var(--color-pink, #ff00aa);
-                opacity: 0.28;
+                opacity: 0.25;
                 transition: width 0.35s ease;
             }
 
@@ -113,32 +112,8 @@
                 height: 100%;
                 width: 0%;
                 border-radius: 999px;
-                background: linear-gradient(
-                    180deg,
-                    #ff5cc8 0%,
-                    var(--color-pink, #ff00aa) 55%,
-                    #cc0088 100%
-                );
-                box-shadow:
-                    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-                    0 0 6px rgba(255, 0, 170, 0.35);
+                background: var(--color-pink, #ff00aa);
                 transition: width 0.35s ease;
-            }
-
-            #${WIDGET_ID} .wk-level-progress__fill::after {
-                content: '';
-                position: absolute;
-                top: 2px;
-                left: 4px;
-                right: 4px;
-                height: 4px;
-                border-radius: 999px;
-                background: linear-gradient(
-                    180deg,
-                    rgba(255, 255, 255, 0.65) 0%,
-                    rgba(255, 255, 255, 0) 100%
-                );
-                pointer-events: none;
             }
 
             #${WIDGET_ID} .wk-level-progress__percent {
